@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Vitalis — Health Log</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,300;0,400;0,500;1,300&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ── RESET ─────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:      #0b0d0f;
+  --bg1:     #111316;
+  --bg2:     #181b1f;
+  --bg3:     #1f2328;
+  --border:  #2a2f35;
+  --border2: #363c44;
+  --text:    #d4dae2;
+  --muted:   #5a6472;
+  --dim:     #3a4048;
+
+  --cyan:    #4dd9d9;
+  --cyan-dk: #1a4d4d;
+  --green:   #4dcc88;
+  --amber:   #e8b84b;
+  --rose:    #e85c7a;
+  --violet:  #9b7de8;
+
+  --r:  6px;
+  --r2: 12px;
+  --t:  0.18s cubic-bezier(.4,0,.2,1);
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  font-weight: 300;
+  line-height: 1.6;
+  min-height: 100vh;
+  /* subtle scanline texture */
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(255,255,255,.008) 2px,
+    rgba(255,255,255,.008) 4px
+  );
+}
+
+/* ── HEADER ──────────────────────────────────────────── */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24px 36px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg1);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.logo {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.logo-name {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+.logo-sub {
+  font-size: 10px;
+  letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.live-clock {
+  font-size: 12px;
+  color: var(--muted);
+  letter-spacing: .06em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── NAV TABS ─────────────────────────────────────────── */
+.tabs {
+  display: flex;
+  gap: 2px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  padding: 0 36px;
+}
+.tab-btn {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: 14px 18px;
+  transition: all var(--t);
+  margin-bottom: -1px;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active {
+  color: var(--cyan);
+  border-bottom-color: var(--cyan);
+}
+
+/* ── MAIN ─────────────────────────────────────────────── */
+main { max-width: 1100px; margin: 0 auto; padding: 36px 36px 80px; }
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* ── DASHBOARD GRID ───────────────────────────────────── */
+.dash-grid {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  grid-template-rows: auto auto;
+  gap: 20px;
+}
+
+/* ── PULSE RING ───────────────────────────────────────── */
+.pulse-card {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  grid-row: span 2;
+}
+
+.ring-wrap {
+  position: relative;
+  width: 160px;
+  height: 160px;
+}
+
+.ring-svg {
+  width: 160px;
+  height: 160px;
+  transform: rotate(-90deg);
+}
+
+.ring-bg { fill: none; stroke: var(--border); stroke-width: 6; }
+.ring-fg {
+  fill: none;
+  stroke: var(--cyan);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-dasharray: 439.82; /* 2π × 70 */
+  stroke-dashoffset: 439.82;
+  transition: stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1);
+  filter: drop-shadow(0 0 8px rgba(77,217,217,.5));
+}
+
+.ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.ring-pct {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 32px;
+  font-weight: 300;
+  color: var(--cyan);
+  line-height: 1;
+}
+.ring-label {
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.streak-badge {
+  text-align: center;
+}
+.streak-num {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 42px;
+  font-weight: 300;
+  color: var(--amber);
+  line-height: 1;
+}
+.streak-lbl {
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.med-ratio {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.med-ratio span { color: var(--text); }
+
+/* ── STATS ROW ─────────────────────────────────────────── */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+.stat-card {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 20px 22px;
+}
+.stat-label {
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.stat-value {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 28px;
+  font-weight: 300;
+  color: var(--text);
+  line-height: 1;
+}
+.stat-value.good  { color: var(--green); }
+.stat-value.warn  { color: var(--amber); }
+.stat-value.bad   { color: var(--rose); }
+
+/* ── TODAY'S DOSES LIST ────────────────────────────────── */
+.today-doses {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 22px 24px;
+}
+.card-title {
+  font-size: 10px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.dose-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  animation: fadeIn .2s ease;
+}
+.dose-row:last-child { border-bottom: none; }
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateX(-6px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.dose-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dose-info { flex: 1; }
+.dose-name { font-size: 13px; color: var(--text); }
+.dose-sub  { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.dose-time {
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.del-dose {
+  background: none;
+  border: none;
+  color: var(--dim);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 2px 6px;
+  border-radius: var(--r);
+  transition: all var(--t);
+  opacity: 0;
+}
+.dose-row:hover .del-dose { opacity: 1; }
+.del-dose:hover { color: var(--rose); background: rgba(232,92,122,.1); }
+
+/* colour helpers */
+.c-cyan   { background: var(--cyan);   }
+.c-green  { background: var(--green);  }
+.c-amber  { background: var(--amber);  }
+.c-rose   { background: var(--rose);   }
+.c-violet { background: var(--violet); }
+.t-cyan   { color: var(--cyan);   }
+.t-green  { color: var(--green);  }
+.t-amber  { color: var(--amber);  }
+.t-rose   { color: var(--rose);   }
+.t-violet { color: var(--violet); }
+
+/* ── MEDICATIONS TAB ──────────────────────────────────── */
+.meds-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin-bottom: 28px;
+}
+
+.med-card {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 20px 22px;
+  position: relative;
+  transition: border-color var(--t);
+  animation: fadeIn .2s ease;
+}
+.med-card:hover { border-color: var(--border2); }
+
+.med-card-color {
+  width: 3px;
+  position: absolute;
+  top: 16px; bottom: 16px; left: 0;
+  border-radius: 3px 0 0 3px;
+}
+
+.med-card-name {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  margin-bottom: 4px;
+}
+.med-card-dosage  { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.med-card-freq    { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.med-card-note    { font-size: 11px; color: var(--dim); border-top: 1px solid var(--border); padding-top: 10px; margin-bottom: 12px; font-style: italic; }
+
+.med-card-actions { display: flex; gap: 8px; }
+
+.log-btn {
+  background: rgba(77,217,217,.1);
+  border: 1px solid var(--cyan-dk);
+  border-radius: var(--r);
+  color: var(--cyan);
+  cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  letter-spacing: .06em;
+  padding: 6px 14px;
+  transition: all var(--t);
+  flex: 1;
+}
+.log-btn:hover { background: rgba(77,217,217,.2); }
+
+.del-med-btn {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 6px 10px;
+  transition: all var(--t);
+}
+.del-med-btn:hover { border-color: var(--rose); color: var(--rose); background: rgba(232,92,122,.08); }
+
+/* ── ADD MED FORM ─────────────────────────────────────── */
+.add-box {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 26px;
+}
+.add-box-title {
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 20px;
+}
+
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.form-grid.three { grid-template-columns: 1fr 1fr 1fr; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field.full { grid-column: 1 / -1; }
+label {
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+input[type=text], input[type=number], input[type=datetime-local],
+select, textarea {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  color: var(--text);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 300;
+  padding: 9px 12px;
+  outline: none;
+  transition: border-color var(--t);
+  appearance: none;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--cyan); }
+input::placeholder, textarea::placeholder { color: var(--dim); }
+textarea { resize: vertical; min-height: 60px; }
+
+.color-row { display: flex; gap: 8px; }
+.color-opt {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: all var(--t);
+}
+.color-opt.sel { border-color: var(--text); transform: scale(1.2); }
+
+.submit-btn {
+  background: var(--cyan-dk);
+  border: 1px solid var(--cyan);
+  border-radius: var(--r);
+  color: var(--cyan);
+  cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: .08em;
+  padding: 10px 24px;
+  margin-top: 16px;
+  transition: all var(--t);
+}
+.submit-btn:hover { background: rgba(77,217,217,.25); }
+
+/* ── LOG TAB ──────────────────────────────────────────── */
+.log-table-wrap { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th {
+  font-size: 10px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: left;
+  padding: 0 14px 12px;
+  border-bottom: 1px solid var(--border);
+}
+td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  vertical-align: middle;
+}
+tr:hover td { background: rgba(255,255,255,.02); }
+tr:last-child td { border-bottom: none; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg3);
+  border-radius: 20px;
+  padding: 3px 10px 3px 8px;
+  font-size: 11px;
+}
+.pill-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ── HEALTH NOTES TAB ─────────────────────────────────── */
+.notes-layout { display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: start; }
+
+.note-form {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 26px;
+}
+.note-form-title {
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 20px;
+}
+
+.scale-row { margin-bottom: 18px; }
+.scale-label {
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+}
+.scale-btns { display: flex; gap: 6px; }
+.scale-btn {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  color: var(--muted);
+  cursor: pointer;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  padding: 8px 0;
+  text-align: center;
+  transition: all var(--t);
+}
+.scale-btn:hover { border-color: var(--border2); color: var(--text); }
+.scale-btn.active.mood   { background: rgba(77,217,217,.15);  border-color: var(--cyan);   color: var(--cyan);   }
+.scale-btn.active.energy { background: rgba(77,204,136,.15);  border-color: var(--green);  color: var(--green);  }
+.scale-btn.active.pain   { background: rgba(232,92,122,.15);  border-color: var(--rose);   color: var(--rose);   }
+
+.notes-history { display: flex; flex-direction: column; gap: 10px; }
+.note-card {
+  background: var(--bg1);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+  padding: 16px 18px;
+  animation: fadeIn .2s ease;
+}
+.note-card-date {
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.note-metrics { display: flex; gap: 16px; margin-bottom: 8px; }
+.metric-item { text-align: center; }
+.metric-val {
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 22px;
+  font-weight: 300;
+  line-height: 1;
+}
+.metric-lbl { font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-top: 2px; }
+.note-text { font-size: 12px; color: var(--muted); font-style: italic; border-top: 1px solid var(--border); padding-top: 8px; margin-top: 8px; }
+
+/* ── TOAST ────────────────────────────────────────────── */
+.toast {
+  position: fixed;
+  bottom: 28px; left: 50%;
+  transform: translateX(-50%) translateY(14px);
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  color: var(--cyan);
+  font-size: 12px;
+  letter-spacing: .06em;
+  padding: 10px 22px;
+  border-radius: 20px;
+  pointer-events: none;
+  opacity: 0;
+  transition: all .25s;
+  z-index: 500;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.err  { color: var(--rose); border-color: var(--rose); }
+
+/* ── EMPTY ────────────────────────────────────────────── */
+.empty {
+  padding: 48px 0;
+  text-align: center;
+  color: var(--dim);
+  font-size: 12px;
+  letter-spacing: .06em;
+}
+
+/* ── RESPONSIVE ───────────────────────────────────────── */
+@media (max-width: 780px) {
+  header { padding: 16px 20px; }
+  main   { padding: 20px 20px 60px; }
+  .tabs  { padding: 0 20px; }
+  .dash-grid { grid-template-columns: 1fr; }
+  .notes-layout { grid-template-columns: 1fr; }
+  .form-grid { grid-template-columns: 1fr; }
+  .form-grid.three { grid-template-columns: 1fr 1fr; }
+  .stats-row { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="logo">
+    <div class="logo-name">Vitalis</div>
+    <div class="logo-sub">Health Log</div>
+  </div>
+  <div class="header-right">
+    <div class="live-clock" id="clock">--:--:--</div>
+  </div>
+</header>
+
+<!-- Tabs -->
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('dashboard',this)">Dashboard</button>
+  <button class="tab-btn" onclick="switchTab('medications',this)">Medications</button>
+  <button class="tab-btn" onclick="switchTab('log',this)">Dose Log</button>
+  <button class="tab-btn" onclick="switchTab('notes',this)">Health Notes</button>
+</div>
+
+<main>
+
+  <!-- ═══════ DASHBOARD ═══════ -->
+  <div class="panel active" id="panel-dashboard">
+    <div class="dash-grid">
+
+      <!-- Pulse ring -->
+      <div class="pulse-card">
+        <div class="ring-wrap">
+          <svg class="ring-svg" viewBox="0 0 160 160">
+            <circle class="ring-bg" cx="80" cy="80" r="70"/>
+            <circle class="ring-fg" id="ring-fg" cx="80" cy="80" r="70"/>
+          </svg>
+          <div class="ring-center">
+            <div class="ring-pct" id="ring-pct">0%</div>
+            <div class="ring-label">Today</div>
+          </div>
+        </div>
+        <div class="streak-badge">
+          <div class="streak-num" id="streak-num">0</div>
+          <div class="streak-lbl">Day streak</div>
+        </div>
+        <div class="med-ratio" id="med-ratio">— / — meds logged</div>
+      </div>
+
+      <!-- Stats -->
+      <div>
+        <div class="stats-row" style="margin-bottom:20px">
+          <div class="stat-card">
+            <div class="stat-label">Active Meds</div>
+            <div class="stat-value" id="d-total-meds">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Logged Today</div>
+            <div class="stat-value good" id="d-logged">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Today's Mood</div>
+            <div class="stat-value" id="d-mood">—</div>
+          </div>
+        </div>
+
+        <!-- Today's doses -->
+        <div class="today-doses">
+          <div class="card-title">Today's Doses</div>
+          <div id="today-doses-list"><div class="empty">No doses logged yet today.</div></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══════ MEDICATIONS ═══════ -->
+  <div class="panel" id="panel-medications">
+    <div class="meds-grid" id="meds-grid">
+      <div class="empty">Loading…</div>
+    </div>
+
+    <div class="add-box">
+      <div class="add-box-title">Add Medication</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>Name</label>
+          <input type="text" id="m-name" placeholder="e.g. Metformin"/>
+        </div>
+        <div class="field">
+          <label>Dosage</label>
+          <input type="text" id="m-dosage" placeholder="e.g. 500 mg"/>
+        </div>
+        <div class="field full">
+          <label>Frequency</label>
+          <input type="text" id="m-freq" placeholder="e.g. Twice daily with meals"/>
+        </div>
+        <div class="field full">
+          <label>Notes (optional)</label>
+          <textarea id="m-notes" placeholder="Any important reminders…"></textarea>
+        </div>
+        <div class="field full">
+          <label>Colour</label>
+          <div class="color-row" id="color-row">
+            <div class="color-opt sel" style="background:var(--cyan)"   data-c="cyan"   onclick="pickColor(this)"></div>
+            <div class="color-opt"    style="background:var(--green)"  data-c="green"  onclick="pickColor(this)"></div>
+            <div class="color-opt"    style="background:var(--amber)"  data-c="amber"  onclick="pickColor(this)"></div>
+            <div class="color-opt"    style="background:var(--rose)"   data-c="rose"   onclick="pickColor(this)"></div>
+            <div class="color-opt"    style="background:var(--violet)" data-c="violet" onclick="pickColor(this)"></div>
+          </div>
+        </div>
+      </div>
+      <button class="submit-btn" onclick="addMed()">+ Add Medication</button>
+    </div>
+  </div>
+
+  <!-- ═══════ DOSE LOG ═══════ -->
+  <div class="panel" id="panel-log">
+
+    <!-- Quick log -->
+    <div class="add-box" style="margin-bottom:24px">
+      <div class="add-box-title">Log a Dose</div>
+      <div class="form-grid three">
+        <div class="field">
+          <label>Medication</label>
+          <select id="log-med-id"></select>
+        </div>
+        <div class="field">
+          <label>Taken at</label>
+          <input type="datetime-local" id="log-time"/>
+        </div>
+        <div class="field">
+          <label>Note (optional)</label>
+          <input type="text" id="log-note" placeholder="e.g. taken late"/>
+        </div>
+      </div>
+      <button class="submit-btn" onclick="logDose()">Log Dose</button>
+    </div>
+
+    <!-- Log table -->
+    <div class="log-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Medication</th>
+            <th>Dosage</th>
+            <th>Taken at</th>
+            <th>Note</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="log-tbody">
+          <tr><td colspan="5" style="text-align:center;color:var(--dim);padding:40px">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <!-- ═══════ HEALTH NOTES ═══════ -->
+  <div class="panel" id="panel-notes">
+    <div class="notes-layout">
+
+      <!-- Form -->
+      <div class="note-form">
+        <div class="note-form-title">Today's Check-In</div>
+
+        <div class="scale-row">
+          <div class="scale-label"><span>Mood</span><span id="mood-val">3</span></div>
+          <div class="scale-btns" id="mood-btns">
+            <button class="scale-btn mood" data-v="1" onclick="pickScale('mood',1,this)">😞</button>
+            <button class="scale-btn mood" data-v="2" onclick="pickScale('mood',2,this)">😕</button>
+            <button class="scale-btn mood active" data-v="3" onclick="pickScale('mood',3,this)">😐</button>
+            <button class="scale-btn mood" data-v="4" onclick="pickScale('mood',4,this)">🙂</button>
+            <button class="scale-btn mood" data-v="5" onclick="pickScale('mood',5,this)">😁</button>
+          </div>
+        </div>
+
+        <div class="scale-row">
+          <div class="scale-label"><span>Energy</span><span id="energy-val">3</span></div>
+          <div class="scale-btns" id="energy-btns">
+            <button class="scale-btn energy" data-v="1" onclick="pickScale('energy',1,this)">⚡1</button>
+            <button class="scale-btn energy" data-v="2" onclick="pickScale('energy',2,this)">⚡2</button>
+            <button class="scale-btn energy active" data-v="3" onclick="pickScale('energy',3,this)">⚡3</button>
+            <button class="scale-btn energy" data-v="4" onclick="pickScale('energy',4,this)">⚡4</button>
+            <button class="scale-btn energy" data-v="5" onclick="pickScale('energy',5,this)">⚡5</button>
+          </div>
+        </div>
+
+        <div class="scale-row">
+          <div class="scale-label"><span>Pain level</span><span id="pain-val">0</span></div>
+          <div class="scale-btns" id="pain-btns">
+            <button class="scale-btn pain active" data-v="0" onclick="pickScale('pain',0,this)">0</button>
+            <button class="scale-btn pain" data-v="1" onclick="pickScale('pain',1,this)">1</button>
+            <button class="scale-btn pain" data-v="2" onclick="pickScale('pain',2,this)">2</button>
+            <button class="scale-btn pain" data-v="3" onclick="pickScale('pain',3,this)">3</button>
+            <button class="scale-btn pain" data-v="4" onclick="pickScale('pain',4,this)">4</button>
+            <button class="scale-btn pain" data-v="5" onclick="pickScale('pain',5,this)">5</button>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:0">
+          <label>Note</label>
+          <textarea id="note-text" placeholder="How are you feeling today?"></textarea>
+        </div>
+        <button class="submit-btn" onclick="saveNote()">Save Check-In</button>
+      </div>
+
+      <!-- History -->
+      <div>
+        <div class="card-title" style="margin-bottom:14px">Recent</div>
+        <div class="notes-history" id="notes-history">
+          <div class="empty">Loading…</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════════════════════════════════════════ -->
+<script>
+const API = 'api.php';
+
+// ── state ──────────────────────────────────────────────
+let meds = [];
+let noteScales = { mood: 3, energy: 3, pain: 0 };
+let selectedColor = 'cyan';
+
+// ── helpers ────────────────────────────────────────────
+async function api(method, params, body = null) {
+  const url = API + '?' + params;
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(url, opts);
+  return r.json();
+}
+
+function toast(msg, err = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.className = 'toast', 2800);
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function fmtTime(dt) {
+  return new Date(dt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function fmtDateTime(dt) {
+  return new Date(dt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+
+// ── clock ──────────────────────────────────────────────
+function tickClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-IN', { hour12: false });
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+// ── tabs ───────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'log') loadLog();
+  if (name === 'notes') loadNotes();
+}
+
+// ═══ DASHBOARD ═════════════════════════════════════════
+async function loadDashboard() {
+  const r = await api('GET', 'r=dashboard');
+  if (!r.ok) return;
+  const d = r.data;
+
+  document.getElementById('d-total-meds').textContent = d.total_meds;
+  document.getElementById('d-logged').textContent     = d.logged_today;
+  document.getElementById('streak-num').textContent   = d.streak_days;
+  document.getElementById('med-ratio').innerHTML      = `<span>${d.logged_today}</span> / <span>${d.total_meds}</span> meds logged`;
+  document.getElementById('ring-pct').textContent     = d.pulse_pct + '%';
+
+  // ring animation
+  const circ = 2 * Math.PI * 70;
+  const offset = circ * (1 - d.pulse_pct / 100);
+  document.getElementById('ring-fg').style.strokeDashoffset = offset;
+
+  // mood
+  const moodMap = { 1:'😞', 2:'😕', 3:'😐', 4:'🙂', 5:'😁' };
+  const moodEl  = document.getElementById('d-mood');
+  if (d.health_note) {
+    moodEl.textContent = moodMap[d.health_note.mood] || '—';
+  } else {
+    moodEl.textContent = '—';
+    moodEl.className   = 'stat-value';
+  }
+
+  // today doses list
+  const list = document.getElementById('today-doses-list');
+  if (!d.today_doses.length) {
+    list.innerHTML = '<div class="empty">No doses logged yet today.</div>';
+  } else {
+    list.innerHTML = d.today_doses.map(dose => `
+      <div class="dose-row" id="drow-${dose.id}">
+        <div class="dose-dot c-${dose.color}"></div>
+        <div class="dose-info">
+          <div class="dose-name">${esc(dose.med_name)}</div>
+          <div class="dose-sub">${esc(dose.dosage)}</div>
+        </div>
+        <div class="dose-time">${fmtTime(dose.taken_at)}</div>
+        <button class="del-dose" onclick="deleteDose(${dose.id})" title="Remove">✕</button>
+      </div>
+    `).join('');
+  }
+}
+
+// ═══ MEDICATIONS ══════════════════════════════════════
+async function loadMeds() {
+  const r = await api('GET', 'r=medications');
+  if (!r.ok) return;
+  meds = r.data;
+  renderMeds();
+  populateMedSelect();
+}
+
+function renderMeds() {
+  const grid = document.getElementById('meds-grid');
+  if (!meds.length) {
+    grid.innerHTML = '<div class="empty">No medications added yet.</div>';
+    return;
+  }
+  grid.innerHTML = meds.map(m => `
+    <div class="med-card" id="med-${m.id}">
+      <div class="med-card-color" style="background:var(--${m.color})"></div>
+      <div class="med-card-name t-${m.color}">${esc(m.name)}</div>
+      <div class="med-card-dosage">${esc(m.dosage)}</div>
+      <div class="med-card-freq">${esc(m.frequency)}</div>
+      ${m.notes ? `<div class="med-card-note">${esc(m.notes)}</div>` : ''}
+      <div class="med-card-actions">
+        <button class="log-btn" onclick="quickLog(${m.id})">+ Log Dose</button>
+        <button class="del-med-btn" onclick="deleteMed(${m.id})">✕</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function populateMedSelect() {
+  const sel = document.getElementById('log-med-id');
+  sel.innerHTML = meds.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
+}
+
+function pickColor(el) {
+  document.querySelectorAll('.color-opt').forEach(o => o.classList.remove('sel'));
+  el.classList.add('sel');
+  selectedColor = el.dataset.c;
+}
+
+async function addMed() {
+  const name  = document.getElementById('m-name').value.trim();
+  const dosage = document.getElementById('m-dosage').value.trim();
+  const freq  = document.getElementById('m-freq').value.trim();
+  const notes = document.getElementById('m-notes').value.trim();
+
+  if (!name || !dosage || !freq) { toast('Name, dosage and frequency required', true); return; }
+
+  const r = await api('POST', 'r=medications', { name, dosage, frequency: freq, color: selectedColor, notes });
+  if (r.ok) {
+    document.getElementById('m-name').value   = '';
+    document.getElementById('m-dosage').value = '';
+    document.getElementById('m-freq').value   = '';
+    document.getElementById('m-notes').value  = '';
+    toast('Medication added');
+    await loadMeds();
+    loadDashboard();
+  } else toast(r.error || 'Error', true);
+}
+
+async function deleteMed(id) {
+  if (!confirm('Remove this medication?')) return;
+  const r = await api('DELETE', `r=medications&id=${id}`);
+  if (r.ok) { toast('Removed'); await loadMeds(); loadDashboard(); }
+  else toast(r.error || 'Error', true);
+}
+
+async function quickLog(medId) {
+  const now = new Date().toISOString().slice(0,19).replace('T',' ');
+  const r   = await api('POST', 'r=doses', { medication_id: medId, taken_at: now });
+  if (r.ok) { toast('Dose logged ✓'); loadDashboard(); }
+  else toast(r.error || 'Error', true);
+}
+
+// ═══ DOSE LOG ════════════════════════════════════════
+async function loadLog() {
+  const r = await api('GET', 'r=doses&date=' + new Date().toISOString().slice(0,10));
+  if (!r.ok) return;
+  const tbody = document.getElementById('log-tbody');
+
+  // set default datetime
+  document.getElementById('log-time').value = new Date().toISOString().slice(0,16);
+
+  if (!r.data.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--dim);padding:40px">No doses logged today.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = r.data.map(d => `
+    <tr id="logrow-${d.id}">
+      <td>
+        <span class="pill">
+          <span class="pill-dot c-${d.color}"></span>
+          ${esc(d.med_name)}
+        </span>
+      </td>
+      <td>${esc(d.dosage)}</td>
+      <td>${fmtDateTime(d.taken_at)}</td>
+      <td style="color:var(--muted)">${esc(d.note || '—')}</td>
+      <td>
+        <button class="del-dose" style="opacity:1;color:var(--muted)" onclick="deleteDose(${d.id})">✕</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function logDose() {
+  const medId = document.getElementById('log-med-id').value;
+  const time  = document.getElementById('log-time').value;
+  const note  = document.getElementById('log-note').value.trim();
+  if (!medId) { toast('Select a medication', true); return; }
+
+  const taken_at = time ? time.replace('T', ' ') + ':00' : undefined;
+  const r = await api('POST', 'r=doses', { medication_id: parseInt(medId), taken_at, note });
+  if (r.ok) {
+    document.getElementById('log-note').value = '';
+    toast('Dose logged ✓');
+    loadLog();
+    loadDashboard();
+  } else toast(r.error || 'Error', true);
+}
+
+async function deleteDose(id) {
+  const r = await api('DELETE', `r=doses&id=${id}`);
+  if (r.ok) {
+    document.getElementById('drow-' + id)?.remove();
+    document.getElementById('logrow-' + id)?.remove();
+    toast('Removed');
+    loadDashboard();
+  }
+}
+
+// ═══ HEALTH NOTES ════════════════════════════════════
+function pickScale(type, val, btn) {
+  noteScales[type] = val;
+  const group = type === 'mood' ? 'mood-btns' : type === 'energy' ? 'energy-btns' : 'pain-btns';
+  document.querySelectorAll(`#${group} .scale-btn`).forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById(type + '-val').textContent = val;
+}
+
+async function saveNote() {
+  const note = document.getElementById('note-text').value.trim();
+  const r    = await api('POST', 'r=notes', {
+    mood: noteScales.mood, energy: noteScales.energy, pain: noteScales.pain, note
+  });
+  if (r.ok) {
+    toast('Check-in saved ✓');
+    document.getElementById('note-text').value = '';
+    loadNotes();
+    loadDashboard();
+  } else toast(r.error || 'Error', true);
+}
+
+async function loadNotes() {
+  const r = await api('GET', 'r=notes&days=14');
+  if (!r.ok) return;
+  const hist = document.getElementById('notes-history');
+  if (!r.data.length) { hist.innerHTML = '<div class="empty">No check-ins yet.</div>'; return; }
+
+  const moodEmoji   = ['','😞','😕','😐','🙂','😁'];
+  const energyColor = ['','var(--rose)','var(--amber)','var(--text)','var(--green)','var(--cyan)'];
+  const painColor   = ['var(--green)','var(--amber)','var(--amber)','var(--rose)','var(--rose)','var(--rose)'];
+  const dateLabel   = d => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+
+  hist.innerHTML = r.data.map(n => `
+    <div class="note-card">
+      <div class="note-card-date">${dateLabel(n.entry_date)}</div>
+      <div class="note-metrics">
+        <div class="metric-item">
+          <div class="metric-val">${moodEmoji[n.mood]}</div>
+          <div class="metric-lbl">Mood</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-val" style="color:${energyColor[n.energy]}">${n.energy}</div>
+          <div class="metric-lbl">Energy</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-val" style="color:${painColor[n.pain]}">${n.pain}</div>
+          <div class="metric-lbl">Pain</div>
+        </div>
+      </div>
+      ${n.note ? `<div class="note-text">${esc(n.note)}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+// ── boot ───────────────────────────────────────────────
+(async () => {
+  await loadMeds();
+  await loadDashboard();
+})();
+</script>
+</body>
+</html>
